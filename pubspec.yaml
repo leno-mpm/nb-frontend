@@ -41,6 +41,9 @@ dependencies:
   # Barlow / Barlow Condensed for the "Industry" design system
   google_fonts: ^6.2.1
 
+  # Cliente HTTP para el backend real (ver lib/data/api)
+  http: ^1.2.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

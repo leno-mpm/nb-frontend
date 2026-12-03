@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:next_bus/core/enums/enums.dart';
+import 'package:next_bus/data/repositories/arrivals_repository.dart';
 import 'package:next_bus/data/repositories/bus_repository.dart';
 import 'package:next_bus/data/repositories/eta_repository.dart';
 import 'package:next_bus/data/repositories/route_repository.dart';
@@ -13,12 +14,15 @@ import 'package:next_bus/models/transit_route.dart';
 
 /// ViewModel de Inicio (S2): mapa esquemático en vivo + la parada
 /// seleccionada con sus llegadas. El mapa usa la flota "en reposo" de
-/// `BusRepository` (posición estable); las llegadas a la parada
-/// seleccionada siguen viniendo del motor de escenarios de ETA existente
-/// (sección 9), sin tocar esa simulación.
+/// `BusRepository` (posición estable). Las llegadas a la parada
+/// seleccionada vienen del motor de escenarios de ETA de demo (sección 9)
+/// salvo que se inyecte un [ArrivalsRepository] real (backend real, ver
+/// `lib/app/app.dart`), en cuyo caso se usa ese ETA real en su lugar.
 class HomeViewModel extends ChangeNotifier {
   final BusRepository _busRepository;
   final StopRepository _stopRepository;
+  final RouteRepository _routeRepository;
+  final ArrivalsRepository? _arrivalsRepository;
   late final ArrivalsResolver _resolver;
 
   HomeViewModel({
@@ -26,8 +30,11 @@ class HomeViewModel extends ChangeNotifier {
     required StopRepository stopRepository,
     required RouteRepository routeRepository,
     required EtaRepository etaRepository,
+    ArrivalsRepository? arrivalsRepository,
   })  : _busRepository = busRepository,
-        _stopRepository = stopRepository {
+        _stopRepository = stopRepository,
+        _routeRepository = routeRepository,
+        _arrivalsRepository = arrivalsRepository {
     _resolver = ArrivalsResolver(
       stopRepository: stopRepository,
       routeRepository: routeRepository,
@@ -95,6 +102,16 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future<void> _loadArrivalsForSelectedStop() async {
+    final arrivalsRepository = _arrivalsRepository;
+    if (arrivalsRepository != null) {
+      selectedStop = await _stopRepository.getStopById(selectedStopId);
+      routesForStop = await _routeRepository.getRoutesForStop(selectedStopId);
+      arrivals = await arrivalsRepository.getArrivalsForStop(selectedStopId);
+      _primaryRoute =
+          arrivals.firstOrNull?.route ?? routesForStop.firstOrNull ?? _primaryRoute;
+      return;
+    }
+
     final scenario = _resolver.findScenarioFor(selectedStopId);
     final result = await _resolver.resolve(
       scenario,
@@ -109,6 +126,16 @@ class HomeViewModel extends ChangeNotifier {
 
   void _startSimulatedUpdates() {
     _simTimer?.cancel();
+    if (_arrivalsRepository != null) {
+      // Con backend real no se simula el decremento: se vuelve a
+      // consultar el ETA real, igual de seguido que el GPS real
+      // (`gps_poll_interval_seconds=5` en `app/core/config.py`).
+      _simTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+        await _loadArrivalsForSelectedStop();
+        notifyListeners();
+      });
+      return;
+    }
     _simTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       arrivals = simulateArrivalsTick(arrivals);
       notifyListeners();

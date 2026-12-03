@@ -1,9 +1,8 @@
-/// Parada del catálogo real de la universidad (13 paradas, sección 4 del
-/// requerimiento). `latitude`/`longitude` son nullable a propósito: los
-/// valores recibidos para las 13 paradas llegaron corruptos (separador
-/// decimal `,` combinado con notación científica `E+15`/`E+16`, fuera del
-/// rango válido de latitud/longitud) y no fueron corregidos ni inventados.
-/// Quedan en `null` hasta que se reciban coordenadas válidas.
+/// Parada del catálogo real de la universidad (sección 4 del
+/// requerimiento). `latitude`/`longitude` quedan nullable porque los datos
+/// mock originales llegaron corruptos para estas 13 paradas de demo; el
+/// backend real (`HttpStopRepository`, 15 paradas del export histórico) sí
+/// trae coordenadas válidas.
 class Stop {
   final String id;
   final String name;

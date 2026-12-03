@@ -5,6 +5,7 @@ import 'package:next_bus/app/theme/app_text_styles.dart';
 import 'package:next_bus/core/widgets/big_stat_card.dart';
 import 'package:next_bus/core/widgets/bus_row.dart';
 import 'package:next_bus/core/widgets/empty_state.dart';
+import 'package:next_bus/data/repositories/arrivals_repository.dart';
 import 'package:next_bus/data/repositories/bus_repository.dart';
 import 'package:next_bus/data/repositories/eta_repository.dart';
 import 'package:next_bus/data/repositories/route_repository.dart';
@@ -27,6 +28,7 @@ class HomeView extends StatelessWidget {
         stopRepository: ctx.read<StopRepository>(),
         routeRepository: ctx.read<RouteRepository>(),
         etaRepository: ctx.read<EtaRepository>(),
+        arrivalsRepository: ctx.read<ArrivalsRepository?>(),
       )..load(),
       child: const _HomeBody(),
     );

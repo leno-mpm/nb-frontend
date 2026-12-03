@@ -11,8 +11,10 @@ class Driver {
   /// Tipo de licencia de conducir, p. ej. "Tipo C".
   final String licenseType;
 
-  /// Vencimiento de la licencia de conducir.
-  final DateTime licenseExpiry;
+  /// Vencimiento de la licencia de conducir. `null` cuando el origen real
+  /// de datos (perfil del conductor) no trae esta información todavía —
+  /// no se inventa una fecha.
+  final DateTime? licenseExpiry;
 
   /// Horario de turno para mostrar en el perfil (C6), ya formateado.
   final String shiftHoursLabel;
@@ -25,7 +27,7 @@ class Driver {
     required this.assignedRouteId,
     this.employeeCode = '',
     this.licenseType = '',
-    required this.licenseExpiry,
+    this.licenseExpiry,
     this.shiftHoursLabel = '',
   });
 }

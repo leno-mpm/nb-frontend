@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:next_bus/core/enums/enums.dart';
+import 'package:next_bus/data/repositories/arrivals_repository.dart';
 import 'package:next_bus/data/repositories/eta_repository.dart';
 import 'package:next_bus/data/repositories/route_repository.dart';
 import 'package:next_bus/data/repositories/stop_repository.dart';
@@ -12,12 +13,16 @@ import 'package:next_bus/models/transit_route.dart';
 export 'package:next_bus/data/services/arrivals_resolver.dart' show StopArrival;
 
 /// ViewModel de "Seguimiento de buses y ETA" por parada (sección 9), el
-/// núcleo funcional de la app. Administra el escenario de demostración
-/// activo, calcula las llegadas válidas para la parada y simula su
-/// actualización periódica.
+/// núcleo funcional de la app. Sin backend real, administra el escenario
+/// de demostración activo y simula su actualización periódica. Con
+/// backend real inyectado (`ArrivalsRepository`, ver `lib/app/app.dart`),
+/// el selector de escenario queda inerte y en su lugar se consulta y
+/// refresca el ETA real de esta parada.
 class StopDetailViewModel extends ChangeNotifier {
   final String initialStopId;
   final StopRepository _stopRepository;
+  final RouteRepository _routeRepository;
+  final ArrivalsRepository? _arrivalsRepository;
   late final ArrivalsResolver _resolver;
 
   StopDetailViewModel({
@@ -25,7 +30,10 @@ class StopDetailViewModel extends ChangeNotifier {
     required StopRepository stopRepository,
     required RouteRepository routeRepository,
     required EtaRepository etaRepository,
-  }) : _stopRepository = stopRepository {
+    ArrivalsRepository? arrivalsRepository,
+  })  : _stopRepository = stopRepository,
+        _routeRepository = routeRepository,
+        _arrivalsRepository = arrivalsRepository {
     _resolver = ArrivalsResolver(
       stopRepository: stopRepository,
       routeRepository: routeRepository,
@@ -63,14 +71,42 @@ class StopDetailViewModel extends ChangeNotifier {
 
   Future<void> load() async {
     scenario = _resolver.findScenarioFor(initialStopId);
-    await _loadScenario(scenario, preferredStopId: initialStopId);
+    if (_arrivalsRepository != null) {
+      await _loadRealArrivals();
+    } else {
+      await _loadScenario(scenario, preferredStopId: initialStopId);
+    }
     _startSimulatedUpdates();
   }
 
+  /// Sin efecto con backend real (ver clase doc) — se conserva para no
+  /// romper el selector de escenario existente en la vista.
   Future<void> selectScenario(EtaDemoScenario newScenario) async {
+    if (_arrivalsRepository != null) return;
     if (newScenario == scenario) return;
     scenario = newScenario;
     await _loadScenario(newScenario);
+  }
+
+  Future<void> _loadRealArrivals() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      stop = await _stopRepository.getStopById(initialStopId);
+      routesForStop = await _routeRepository.getRoutesForStop(initialStopId);
+      arrivals = await _arrivalsRepository!.getArrivalsForStop(initialStopId);
+      scenarioExplanation = 'ETA real calculado por el backend.';
+      if (_stopsById.isEmpty) {
+        final allStops = await _stopRepository.getAllStops();
+        _stopsById = {for (final s in allStops) s.id: s};
+      }
+    } catch (e) {
+      errorMessage = 'No se pudo cargar la información de la parada.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> _loadScenario(EtaDemoScenario target,
@@ -100,6 +136,12 @@ class StopDetailViewModel extends ChangeNotifier {
 
   void _startSimulatedUpdates() {
     _simTimer?.cancel();
+    if (_arrivalsRepository != null) {
+      _simTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+        await _loadRealArrivals();
+      });
+      return;
+    }
     _simTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       arrivals = simulateArrivalsTick(arrivals);
       notifyListeners();

@@ -12,8 +12,8 @@ class DateTimeUtils {
 
   static String time(DateTime dt) => '${_two(dt.hour)}:${_two(dt.minute)}';
 
-  static String dateShort(DateTime dt) =>
-      '${_two(dt.day)} ${_months[dt.month - 1]}';
+  static String dateShort(DateTime? dt) =>
+      dt == null ? 'Sin dato' : '${_two(dt.day)} ${_months[dt.month - 1]}';
 
   static String dateTime(DateTime dt) =>
       '${dateShort(dt)}, ${time(dt)}';
